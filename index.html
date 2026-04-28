@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outbound Sequence Calculator - GTM Layer</title>
+<meta name="description" content="Reverse-engineer your outbound targets. Find out if your pipeline goals are realistic before you burn your domain trying.">
+<meta property="og:title" content="Outbound Sequence Calculator - GTM Layer">
+<meta property="og:description" content="Reverse-engineer your outbound targets. Find out if your pipeline goals are realistic before you burn your domain trying.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tools.gtmlayer.com/outbound-calculator">
+<style>
+  :root {
+    --bg-primary: #162829;
+    --bg-secondary: #1b3132;
+    --bg-card: #213b3d;
+    --bg-input: #274445;
+    --border: #335455;
+    --border-hover: #437069;
+    --text-primary: #f0f7f4;
+    --text-secondary: #b3cec5;
+    --text-muted: #7da69a;
+    --accent: #8bcfb2;
+    --accent-hover: #a8dcc6;
+    --accent-glow: rgba(139, 207, 178, 0.15);
+    --green: #8bcfb2;
+    --green-bg: rgba(139, 207, 178, 0.1);
+    --green-border: rgba(139, 207, 178, 0.3);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.1);
+    --amber-border: rgba(245, 158, 11, 0.3);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.1);
+    --red-border: rgba(239, 68, 68, 0.3);
+    --signal: #5b9285;
+    --signal-bg: rgba(91, 146, 133, 0.12);
+    --signal-border: rgba(91, 146, 133, 0.35);
+    --brand-primary: #2b5458;
+    --brand-dark: #1c3436;
+    --font: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo-link { display: flex; align-items: center; flex-shrink: 0; }
+  .logo-img { height: 26px; width: auto; opacity: 0.9; transition: opacity 0.2s; }
+  .logo-img:hover { opacity: 1; }
+  .header-divider { width: 1px; height: 20px; background: var(--border); }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Mode Toggle */
+  .mode-toggle {
+    display: flex;
+    background: var(--bg-input);
+    border-radius: 8px;
+    padding: 3px;
+    border: 1px solid var(--border);
+  }
+  .mode-btn {
+    padding: 8px 16px;
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .mode-btn.active {
+    background: var(--brand-primary);
+    color: white;
+    box-shadow: 0 2px 8px rgba(43, 84, 88, 0.4);
+  }
+  .mode-btn.active.signal {
+    background: var(--accent);
+    box-shadow: 0 2px 8px rgba(139, 207, 178, 0.3);
+  }
+
+  /* Main Layout */
+  .main {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    min-height: calc(100vh - 73px);
+  }
+
+  /* Input Panel */
+  .input-panel {
+    padding: 24px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    max-height: calc(100vh - 73px);
+  }
+
+  .section {
+    margin-bottom: 28px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+
+  .input-group {
+    margin-bottom: 18px;
+  }
+  .input-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .input-label span {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .input-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-family: var(--mono);
+  }
+  .input-value.currency::before { content: '$'; }
+  .input-value.percent::after { content: '%'; }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(139, 207, 178, 0.4);
+  }
+  .signal-mode input[type="range"]::-webkit-slider-thumb {
+    background: var(--accent);
+    box-shadow: 0 2px 6px rgba(139, 207, 178, 0.4);
+  }
+
+  input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(139, 207, 178, 0.15);
+  }
+
+  .benchmark-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    font-style: italic;
+  }
+  .benchmark-hint.above { color: var(--amber); }
+  .benchmark-hint.below { color: var(--amber); }
+  .benchmark-hint.healthy { color: var(--green); }
+
+  /* Preset buttons */
+  .presets {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+  .preset-btn {
+    padding: 6px 14px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-secondary);
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .preset-btn:hover {
+    border-color: var(--accent);
+    color: var(--text-primary);
+  }
+  .preset-btn.active {
+    border-color: var(--accent);
+    background: rgba(139, 207, 178, 0.12);
+    color: var(--accent);
+  }
+
+  /* Results Panel */
+  .results-panel {
+    padding: 24px 32px;
+    overflow-y: auto;
+    max-height: calc(100vh - 73px);
+  }
+
+  /* Key Metrics */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .metric-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    transition: border-color 0.2s;
+  }
+  .metric-card:hover { border-color: var(--border-hover); }
+  .metric-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .metric-value {
+    font-size: 28px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--text-primary);
+    line-height: 1.2;
+  }
+  .metric-value.danger { color: var(--red); }
+  .metric-value.warning { color: var(--amber); }
+  .metric-value.good { color: var(--green); }
+  .metric-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* Funnel Visualisation */
+  .funnel-section {
+    margin-bottom: 32px;
+  }
+  .funnel-section h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+  }
+  .funnel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .funnel-stage {
+    display: grid;
+    grid-template-columns: 140px 1fr 80px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+  }
+  .funnel-stage-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-align: right;
+  }
+  .funnel-bar-container {
+    height: 42px;
+    position: relative;
+  }
+  .funnel-bar {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s;
+    min-width: 60px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-left: 14px;
+  }
+  .funnel-bar-value {
+    font-size: 15px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: #0e1a1b;
+    white-space: nowrap;
+    text-shadow: 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .funnel-rate {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+    text-align: right;
+  }
+
+  /* Warnings */
+  .warnings-section {
+    margin-bottom: 32px;
+  }
+  .warnings-section h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+  }
+  .warning-card {
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    border: 1px solid;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .warning-card.red {
+    background: var(--red-bg);
+    border-color: var(--red-border);
+    color: #fca5a5;
+  }
+  .warning-card.amber {
+    background: var(--amber-bg);
+    border-color: var(--amber-border);
+    color: #fcd34d;
+  }
+  .warning-card.green {
+    background: var(--green-bg);
+    border-color: var(--green-border);
+    color: #a8dcc6;
+  }
+  .warning-card.signal {
+    background: linear-gradient(135deg, rgba(43, 84, 88, 0.35) 0%, rgba(139, 207, 178, 0.12) 100%);
+    border-color: var(--accent);
+    border-width: 2px;
+    color: #d4ede2;
+    box-shadow: 0 4px 20px rgba(139, 207, 178, 0.1), inset 0 1px 0 rgba(139, 207, 178, 0.08);
+    padding: 20px;
+  }
+  .warning-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+  .warning-card.red .warning-title { color: var(--red); }
+  .warning-card.amber .warning-title { color: var(--amber); }
+  .warning-card.green .warning-title { color: var(--green); }
+  .warning-card.signal .warning-title { color: var(--accent); }
+
+  /* Methodology section */
+  .methodology-section {
+    margin-top: 32px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 28px;
+  }
+  .methodology-section h2 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .methodology-section h2 .method-icon {
+    font-size: 18px;
+  }
+  .methodology-detail {
+    margin-bottom: 16px;
+  }
+  .methodology-detail:last-child {
+    margin-bottom: 0;
+  }
+  .methodology-detail h3 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .methodology-detail p {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    line-height: 1.65;
+  }
+
+  /* CTA */
+  .cta-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-top: 24px;
+    text-align: center;
+  }
+  .cta-section p {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+  .cta-link {
+    display: inline-block;
+    padding: 10px 24px;
+    background: var(--brand-primary);
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    transition: all 0.2s;
+  }
+  .cta-link:hover {
+    background: #346a6e;
+    box-shadow: 0 4px 12px rgba(43, 84, 88, 0.4);
+  }
+
+  /* Footer */
+  .footer {
+    padding: 16px 32px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .footer a { color: var(--text-secondary); text-decoration: none; }
+  .footer a:hover { color: var(--text-primary); }
+
+  /* Mobile */
+  @media (max-width: 860px) {
+    .main {
+      grid-template-columns: 1fr;
+    }
+    .input-panel {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      max-height: none;
+    }
+    .results-panel {
+      max-height: none;
+    }
+    .header { padding: 16px; }
+    .header h1 { font-size: 16px; }
+    .metrics-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .funnel-stage {
+      grid-template-columns: 100px 1fr 60px;
+    }
+    .results-panel { padding: 16px; }
+    .input-panel { padding: 16px; }
+  }
+
+  @media (max-width: 480px) {
+    .metrics-grid {
+      grid-template-columns: 1fr;
+    }
+    .mode-toggle {
+      width: 100%;
+    }
+    .mode-btn {
+      flex: 1;
+      text-align: center;
+    }
+  }
+
+  /* Animations */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .warning-card {
+    animation: fadeIn 0.3s ease-out;
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Lato:wght@300;400;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <a href="https://www.gtmlayer.com" target="_blank" class="logo-link"><img src="https://cdn.prod.website-files.com/69aca60639ea28bbefcdbd97/69bf5e78a8b9cbc811b723cc_brandmark-design%20(15).png" alt="GTM Layer" height="26" class="logo-img"/></a>
+    <span class="header-divider"></span>
+    <h1>Outbound Sequence Calculator</h1>
+  </div>
+  <div class="header-right">
+    <div class="mode-toggle" id="modeToggle">
+      <button class="mode-btn active" data-mode="standard" onclick="setMode('standard')">Standard Outbound</button>
+      <button class="mode-btn" data-mode="signal" onclick="setMode('signal')">Signal-Driven</button>
+    </div>
+  </div>
+</div>
+
+<div class="main" id="app">
+  <!-- Input Panel -->
+  <div class="input-panel" id="inputPanel">
+    <div class="section">
+      <div class="section-title">Quick Start</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="applyPreset('series_a')">Series A SaaS</button>
+        <button class="preset-btn" onclick="applyPreset('enterprise')">Enterprise</button>
+        <button class="preset-btn" onclick="applyPreset('agency')">Agency / Consultancy</button>
+        <button class="preset-btn" onclick="applyPreset('smb')">SMB Sales</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Revenue Targets</div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Quarterly pipeline target</span>
+          <span class="input-value currency" id="targetDisplay">250,000</span>
+        </div>
+        <input type="range" id="pipelineTarget" min="50000" max="5000000" step="25000" value="250000" oninput="recalculate()">
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Average deal size</span>
+          <span class="input-value currency" id="dealSizeDisplay">25,000</span>
+        </div>
+        <input type="range" id="dealSize" min="1000" max="500000" step="1000" value="25000" oninput="recalculate()">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Conversion Assumptions</div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Win rate (opp to close)</span>
+          <span class="input-value percent" id="winRateDisplay">30</span>
+        </div>
+        <input type="range" id="winRate" min="5" max="60" step="1" value="30" oninput="recalculate()">
+        <div class="benchmark-hint" id="winRateHint"></div>
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Meeting to opportunity</span>
+          <span class="input-value percent" id="meetingToOppDisplay">45</span>
+        </div>
+        <input type="range" id="meetingToOpp" min="10" max="80" step="1" value="45" oninput="recalculate()">
+        <div class="benchmark-hint" id="meetingToOppHint"></div>
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Positive reply to meeting</span>
+          <span class="input-value percent" id="replyToMeetingDisplay">35</span>
+        </div>
+        <input type="range" id="replyToMeeting" min="5" max="70" step="1" value="35" oninput="recalculate()">
+        <div class="benchmark-hint" id="replyToMeetingHint"></div>
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Positive reply rate</span>
+          <span class="input-value percent" id="replyRateDisplay">5</span>
+        </div>
+        <input type="range" id="replyRate" min="1" max="25" step="0.5" value="5" oninput="recalculate()">
+        <div class="benchmark-hint" id="replyRateHint"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Sending Infrastructure</div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Number of senders / SDRs</span>
+          <span class="input-value" id="senderCountDisplay">2</span>
+        </div>
+        <input type="range" id="senderCount" min="1" max="20" step="1" value="2" oninput="recalculate()">
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Sending domains per sender</span>
+          <span class="input-value" id="domainCountDisplay">3</span>
+        </div>
+        <input type="range" id="domainCount" min="1" max="10" step="1" value="3" oninput="recalculate()">
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Sending days per week</span>
+          <span class="input-value" id="sendDaysDisplay">5</span>
+        </div>
+        <input type="range" id="sendDays" min="3" max="7" step="1" value="5" oninput="recalculate()">
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Sequence steps</span>
+          <span class="input-value" id="sequenceStepsDisplay">4</span>
+        </div>
+        <input type="range" id="sequenceSteps" min="2" max="8" step="1" value="4" oninput="recalculate()">
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Reachable prospects this quarter</span>
+          <span class="input-value" id="tamSizeDisplay">8,000</span>
+        </div>
+        <input type="range" id="tamSize" min="100" max="20000" step="50" value="8000" oninput="recalculate()">
+      </div>
+      <div class="input-group">
+        <div class="input-label">
+          <span>Average sales cycle (months)</span>
+          <span class="input-value" id="salesCycleDisplay">3</span>
+        </div>
+        <input type="range" id="salesCycle" min="1" max="18" step="1" value="3" oninput="recalculate()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="results-panel" id="resultsPanel">
+    <div class="metrics-grid" id="metricsGrid">
+      <!-- Populated by JS -->
+    </div>
+
+    <div class="funnel-section">
+      <h2>Your Outbound Funnel</h2>
+      <div class="funnel" id="funnelViz">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <div class="warnings-section" id="warningsSection">
+      <h2>Reality Check</h2>
+      <div id="warningsList">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <div class="methodology-section" id="methodologySection">
+      <h2><span class="method-icon">&#9881;</span> How these numbers work</h2>
+      <div class="methodology-detail">
+        <h3>Where the benchmarks come from</h3>
+        <p>These ranges are a planning model, not a report on past performance. They reflect typical conversion rates across outbound programmes at different company stages and are designed to give you a realistic starting point. Your actual numbers will vary based on ICP, market, sequence design, and whether you are running signal-driven or static targeting.</p>
+      </div>
+      <div class="methodology-detail">
+        <h3>Standard vs signal-driven</h3>
+        <p>Standard cold outbound means you are working from a static list: firmographic filters, maybe some intent data, batch and blast. Signal-driven outbound means every prospect is scored and timed against real buying signals before they enter a sequence. The conversion gap between the two is not marginal. It compounds at every stage of the funnel.</p>
+      </div>
+      <div class="methodology-detail">
+        <h3>What the intelligence layer actually does</h3>
+        <p>The signal-driven benchmarks assume you have tooling (Clay, Cargo, or similar) enriching and scoring prospects in real time, routing them into the right sequence at the right moment. That infrastructure is what turns outbound from a volume game into a precision game. Without it, you are optimising copy on top of bad targeting.</p>
+      </div>
+      <div class="methodology-detail">
+        <h3>Why the warnings matter</h3>
+        <p>Most outbound programmes fail before a single email is sent because the maths never worked. If your daily send volume exceeds safe domain limits, your prospect pool runs dry mid-quarter, or your sales cycle means nothing you start today closes this quarter, no amount of A/B testing fixes that. This calculator is designed to surface those problems early so you can fix the strategy, not just the messaging.</p>
+      </div>
+    </div>
+
+    <div class="cta-section" id="ctaSection">
+      <p>Most companies fail at outbound before they write a single email. Here is why.</p>
+      <a href="https://www.gtmlayer.com/blog-posts/why-companies-fail-at-outbound-before-writing-email" target="_blank" class="cta-link" onclick="trackEvent('cta_click')">Read the full breakdown</a>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>Built by <a href="https://www.gtmlayer.com" target="_blank">GTM Layer</a> &middot; Open source on <a href="https://github.com/gtmlayer/outbound-sequence-calculator" target="_blank">GitHub</a></span>
+  <span>Benchmarks are a planning model, not a guarantee</span>
+</div>
+
+<script>
+// ============================================================
+// BENCHMARK DATA - This is the GTM Layer IP
+// ============================================================
+const BENCHMARKS = {
+  standard: {
+    replyRate:      { low: 1, mid: 3, high: 5, label: 'cold outbound without signal data' },
+    replyToMeeting: { low: 15, mid: 25, high: 40, label: 'cold meetings' },
+    meetingToOpp:   { low: 25, mid: 35, high: 50, label: 'cold-sourced opportunities' },
+    winRate:        { low: 15, mid: 22, high: 35, label: 'cold-sourced deals' },
+    maxDailyPerDomain: 40,
+    safeDailyPerDomain: 25,
+  },
+  signal: {
+    replyRate:      { low: 4, mid: 8, high: 15, label: 'signal-driven outbound (intent, job changes, funding)' },
+    replyToMeeting: { low: 25, mid: 40, high: 55, label: 'signal-qualified meetings' },
+    meetingToOpp:   { low: 35, mid: 50, high: 65, label: 'signal-sourced opportunities' },
+    winRate:        { low: 20, mid: 30, high: 45, label: 'signal-sourced deals' },
+    maxDailyPerDomain: 40,
+    safeDailyPerDomain: 25,
+  }
+};
+
+const PRESETS = {
+  series_a: {
+    pipelineTarget: 300000, dealSize: 25000, winRate: 25, meetingToOpp: 40,
+    replyToMeeting: 30, replyRate: 5, senderCount: 2, domainCount: 3,
+    sendDays: 5, sequenceSteps: 4, tamSize: 6000, salesCycle: 3
+  },
+  enterprise: {
+    pipelineTarget: 1500000, dealSize: 150000, winRate: 20, meetingToOpp: 40,
+    replyToMeeting: 35, replyRate: 4, senderCount: 3, domainCount: 3,
+    sendDays: 5, sequenceSteps: 5, tamSize: 3000, salesCycle: 6
+  },
+  agency: {
+    pipelineTarget: 150000, dealSize: 10000, winRate: 30, meetingToOpp: 45,
+    replyToMeeting: 30, replyRate: 5, senderCount: 1, domainCount: 2,
+    sendDays: 5, sequenceSteps: 3, tamSize: 4000, salesCycle: 2
+  },
+  smb: {
+    pipelineTarget: 200000, dealSize: 5000, winRate: 30, meetingToOpp: 50,
+    replyToMeeting: 35, replyRate: 6, senderCount: 2, domainCount: 2,
+    sendDays: 5, sequenceSteps: 3, tamSize: 8000, salesCycle: 1
+  }
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let currentMode = 'standard';
+let currentPreset = null;
+let sessionId = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+
+// Supabase config (replace with real values when deployed)
+const SUPABASE_URL = 'https://fstsazyuyqfxzupdxhaa.supabase.co';
+const SUPABASE_ANON_KEY = ''; // Add anon key when deploying
+
+// ============================================================
+// CORE CALCULATION ENGINE
+// ============================================================
+function getInputs() {
+  return {
+    pipelineTarget: Number(document.getElementById('pipelineTarget').value),
+    dealSize: Number(document.getElementById('dealSize').value),
+    winRate: Number(document.getElementById('winRate').value) / 100,
+    meetingToOpp: Number(document.getElementById('meetingToOpp').value) / 100,
+    replyToMeeting: Number(document.getElementById('replyToMeeting').value) / 100,
+    replyRate: Number(document.getElementById('replyRate').value) / 100,
+    senderCount: Number(document.getElementById('senderCount').value),
+    domainCount: Number(document.getElementById('domainCount').value),
+    sendDays: Number(document.getElementById('sendDays').value),
+    sequenceSteps: Number(document.getElementById('sequenceSteps').value),
+    tamSize: Number(document.getElementById('tamSize').value),
+    salesCycle: Number(document.getElementById('salesCycle').value),
+  };
+}
+
+function calculateFunnel(inputs) {
+  const dealsNeeded = Math.ceil(inputs.pipelineTarget / inputs.dealSize);
+  const oppsNeeded = Math.ceil(dealsNeeded / inputs.winRate);
+  const meetingsNeeded = Math.ceil(oppsNeeded / inputs.meetingToOpp);
+  const repliesNeeded = Math.ceil(meetingsNeeded / inputs.replyToMeeting);
+  const prospectsNeeded = Math.ceil(repliesNeeded / inputs.replyRate);
+
+  // Total emails = prospects * sequence steps
+  const totalEmails = prospectsNeeded * inputs.sequenceSteps;
+  const quarterDays = inputs.sendDays * 13; // ~13 weeks in a quarter
+  const totalDailyCapacity = inputs.senderCount * inputs.domainCount * BENCHMARKS[currentMode].safeDailyPerDomain;
+  const dailySendsNeeded = Math.ceil(totalEmails / quarterDays);
+  const dailySendsPerSender = Math.ceil(dailySendsNeeded / inputs.senderCount);
+  const dailySendsPerDomain = Math.ceil(dailySendsNeeded / (inputs.senderCount * inputs.domainCount));
+  const weeksToComplete = Math.ceil(totalEmails / (totalDailyCapacity * inputs.sendDays));
+  const tamBurnRate = (prospectsNeeded / inputs.tamSize) * 100;
+
+  // Sales cycle context
+  const salesCycleMonths = inputs.salesCycle;
+  const quartersToClose = Math.ceil(salesCycleMonths / 3);
+  const closeQuarterLabel = quartersToClose <= 1 ? 'this quarter' : `Q+${quartersToClose} (${salesCycleMonths} month cycle)`;
+
+  return {
+    dealsNeeded,
+    oppsNeeded,
+    meetingsNeeded,
+    repliesNeeded,
+    prospectsNeeded,
+    totalEmails,
+    dailySendsNeeded,
+    dailySendsPerSender,
+    dailySendsPerDomain,
+    totalDailyCapacity,
+    quarterDays,
+    weeksToComplete,
+    tamBurnRate,
+    salesCycleMonths,
+    quartersToClose,
+    closeQuarterLabel,
+  };
+}
+
+function generateWarnings(results, inputs) {
+  const warnings = [];
+  const bench = BENCHMARKS[currentMode];
+
+  // Deliverability
+  if (results.dailySendsPerDomain > bench.maxDailyPerDomain) {
+    warnings.push({
+      severity: 'red',
+      title: 'Deliverability risk: domain limits exceeded',
+      message: `You need ${results.dailySendsPerDomain} sends per domain per day. Most sending platforms cap at ${bench.maxDailyPerDomain} per domain before deliverability tanks. At this volume, you're going to hit spam filters and burn your sender reputation. Either add more sending domains or reduce the prospect volume required.`
+    });
+  } else if (results.dailySendsPerDomain > bench.safeDailyPerDomain) {
+    warnings.push({
+      severity: 'amber',
+      title: 'Deliverability caution: approaching domain limits',
+      message: `${results.dailySendsPerDomain} sends per domain per day is technically within limits but above the safe zone (${bench.safeDailyPerDomain}/day). You'll want to monitor bounce rates and spam complaints closely. Adding ${Math.ceil(results.dailySendsNeeded / bench.safeDailyPerDomain / inputs.senderCount) - inputs.domainCount} more domains per sender would bring this into a comfortable range.`
+    });
+  } else {
+    warnings.push({
+      severity: 'green',
+      title: 'Deliverability looks healthy',
+      message: `${results.dailySendsPerDomain} sends per domain per day is well within safe limits. Your sending infrastructure can support this volume without deliverability concerns.`
+    });
+  }
+
+  // Prospect pool sustainability
+  if (results.tamBurnRate > 80) {
+    warnings.push({
+      severity: 'red',
+      title: 'You will run out of prospects',
+      message: `You need to contact ${results.prospectsNeeded.toLocaleString()} prospects this quarter but only have ${inputs.tamSize.toLocaleString()} reachable. That is ${Math.round(results.tamBurnRate)}% of your prospect pool in a single quarter. This is a structural problem. Either your target list is too small, your conversion rates need improving, or the revenue target needs adjusting.`
+    });
+  } else if (results.tamBurnRate > 50) {
+    warnings.push({
+      severity: 'amber',
+      title: 'Prospect pool usage is high',
+      message: `Contacting ${results.prospectsNeeded.toLocaleString()} prospects uses ${Math.round(results.tamBurnRate)}% of your reachable pool (${inputs.tamSize.toLocaleString()}) in a single quarter. That is technically doable once, but not repeatable. You need a plan for sourcing fresh prospects or improving conversion rates to make this sustainable.`
+    });
+  }
+
+  // Sales cycle reality check
+  if (results.salesCycleMonths > 3) {
+    warnings.push({
+      severity: 'amber',
+      title: `${results.salesCycleMonths} month sales cycle: these deals close ${results.closeQuarterLabel}`,
+      message: `With a ${results.salesCycleMonths} month average sales cycle, the prospects you contact this quarter will not close this quarter. If you need revenue this quarter from outbound, you needed to have started this activity ${results.salesCycleMonths} months ago. Plan your outbound volume against where you need pipeline to be, not where you need revenue to be.`
+    });
+  }
+
+  // Reply rate check
+  const replyPct = inputs.replyRate * 100;
+  if (replyPct > bench.replyRate.high) {
+    warnings.push({
+      severity: 'amber',
+      title: 'Reply rate assumption is optimistic',
+      message: `You're assuming a ${replyPct}% positive reply rate. The typical range for ${bench.replyRate.label} is ${bench.replyRate.low}-${bench.replyRate.high}%. If you're getting these numbers, brilliant - but if you're guessing, try dropping this to ${bench.replyRate.mid}% and see what happens to your volume requirements.`
+    });
+  } else if (replyPct < bench.replyRate.low) {
+    warnings.push({
+      severity: 'amber',
+      title: 'Reply rate is below typical range',
+      message: `A ${replyPct}% reply rate is below the typical ${bench.replyRate.low}-${bench.replyRate.high}% range for ${bench.replyRate.label}. If this reflects your actual data, the issue is likely in targeting or messaging rather than volume. Sending more emails at a sub-${bench.replyRate.low}% reply rate is a losing strategy.`
+    });
+  }
+
+  // Meeting-to-opp reality check
+  const mtoP = inputs.meetingToOpp * 100;
+  if (mtoP > 60 && currentMode === 'standard') {
+    warnings.push({
+      severity: 'amber',
+      title: 'Meeting-to-opportunity conversion looks high',
+      message: `${mtoP}% meeting-to-opportunity conversion is unusual for cold outbound. The benchmark range is ${bench.meetingToOpp.low}-${bench.meetingToOpp.high}%. Either you're qualifying exceptionally well (in which case, carry on), or you're counting meetings as opportunities too early. Tightening your opp creation criteria now prevents pipeline inflation downstream.`
+    });
+  }
+
+  // Volume reality check
+  if (results.dailySendsNeeded > results.totalDailyCapacity) {
+    const extraDomains = Math.ceil((results.dailySendsNeeded - results.totalDailyCapacity) / bench.safeDailyPerDomain);
+    warnings.push({
+      severity: 'red',
+      title: 'Volume exceeds your sending capacity',
+      message: `You need to send ${results.dailySendsNeeded.toLocaleString()} emails per day but your infrastructure supports ${results.totalDailyCapacity.toLocaleString()}. You need approximately ${extraDomains} additional sending domains to hit these numbers safely. At roughly $10-15/domain/month, that is $${(extraDomains * 12).toLocaleString()}-$${(extraDomains * 15).toLocaleString()}/month in additional infrastructure costs.`
+    });
+  }
+
+  // The intelligence layer nudge
+  if (currentMode === 'standard' && (results.prospectsNeeded > 5000 || results.tamBurnRate > 40 || results.dailySendsPerDomain > bench.safeDailyPerDomain)) {
+    const signalInputs = { ...inputs, replyRate: BENCHMARKS.signal.replyRate.mid / 100 };
+    const signalResults = calculateFunnel(signalInputs);
+    const reduction = Math.round((1 - signalResults.prospectsNeeded / results.prospectsNeeded) * 100);
+
+    if (reduction > 10) {
+      warnings.push({
+        severity: 'signal',
+        title: 'Signal-driven outbound would change these numbers',
+        message: `Switch to the Signal-Driven mode to see what happens when you target prospects based on intent signals, job changes, and funding events instead of static lists. With a typical signal-driven reply rate (${BENCHMARKS.signal.replyRate.mid}%), your required prospect volume drops from ${results.prospectsNeeded.toLocaleString()} to ${signalResults.prospectsNeeded.toLocaleString()} - a ${reduction}% reduction. That is the difference between enrichment-first targeting (Clay, Cargo, intent data) and spray-and-pray.`
+      });
+    }
+  }
+
+  // Weeks to complete
+  if (results.weeksToComplete > 13) {
+    warnings.push({
+      severity: 'red',
+      title: 'This will take longer than a quarter',
+      message: `At your current sending capacity, it will take approximately ${results.weeksToComplete} weeks to work through this prospect volume. That is ${results.weeksToComplete - 13} weeks longer than the quarter. You need more sending infrastructure, fewer prospects (better targeting), or adjusted targets.`
+    });
+  }
+
+  return warnings;
+}
+
+// ============================================================
+// BENCHMARK HINTS
+// ============================================================
+function updateBenchmarkHints(inputs) {
+  const bench = BENCHMARKS[currentMode];
+  const checks = [
+    { id: 'replyRateHint', value: inputs.replyRate * 100, benchmark: bench.replyRate },
+    { id: 'replyToMeetingHint', value: inputs.replyToMeeting * 100, benchmark: bench.replyToMeeting },
+    { id: 'meetingToOppHint', value: inputs.meetingToOpp * 100, benchmark: bench.meetingToOpp },
+    { id: 'winRateHint', value: inputs.winRate * 100, benchmark: bench.winRate },
+  ];
+  checks.forEach(({ id, value, benchmark }) => {
+    const el = document.getElementById(id);
+    if (value < benchmark.low) {
+      el.textContent = `Below typical range (${benchmark.low}-${benchmark.high}%) for ${benchmark.label}`;
+      el.className = 'benchmark-hint below';
+    } else if (value > benchmark.high) {
+      el.textContent = `Above typical range (${benchmark.low}-${benchmark.high}%) for ${benchmark.label}`;
+      el.className = 'benchmark-hint above';
+    } else {
+      el.textContent = `Within benchmark range (${benchmark.low}-${benchmark.high}%) for ${benchmark.label}`;
+      el.className = 'benchmark-hint healthy';
+    }
+  });
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function formatNumber(n) {
+  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+  if (n >= 10000) return (n / 1000).toFixed(1) + 'k';
+  return n.toLocaleString();
+}
+
+function renderMetrics(results, inputs) {
+  const bench = BENCHMARKS[currentMode];
+  const dailyStatus = results.dailySendsPerDomain > bench.maxDailyPerDomain ? 'danger' :
+                      results.dailySendsPerDomain > bench.safeDailyPerDomain ? 'warning' : 'good';
+  const tamStatus = results.tamBurnRate > 80 ? 'danger' : results.tamBurnRate > 50 ? 'warning' : 'good';
+
+  document.getElementById('metricsGrid').innerHTML = `
+    <div class="metric-card">
+      <div class="metric-label">Prospects to contact</div>
+      <div class="metric-value">${formatNumber(results.prospectsNeeded)}</div>
+      <div class="metric-sub">this quarter</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Daily send volume</div>
+      <div class="metric-value ${dailyStatus}">${formatNumber(results.dailySendsNeeded)}</div>
+      <div class="metric-sub">${results.dailySendsPerDomain} emails/domain/day</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Deals to close</div>
+      <div class="metric-value">${results.dealsNeeded}</div>
+      <div class="metric-sub">at $${inputs.dealSize.toLocaleString()} avg</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Prospect pool usage</div>
+      <div class="metric-value ${tamStatus}">${Math.round(results.tamBurnRate)}%</div>
+      <div class="metric-sub">of reachable prospects</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Deals close</div>
+      <div class="metric-value" style="font-size: ${results.quartersToClose <= 1 ? '28px' : '18px'};">${results.closeQuarterLabel}</div>
+      <div class="metric-sub">${results.salesCycleMonths} month sales cycle</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Total emails</div>
+      <div class="metric-value">${formatNumber(results.totalEmails)}</div>
+      <div class="metric-sub">${inputs.sequenceSteps} steps per prospect</div>
+    </div>
+  `;
+}
+
+function renderFunnel(results) {
+  const stages = [
+    { label: 'Prospects', value: results.prospectsNeeded, rate: null },
+    { label: 'Positive Replies', value: results.repliesNeeded, rate: (results.repliesNeeded / results.prospectsNeeded * 100) },
+    { label: 'Meetings Booked', value: results.meetingsNeeded, rate: (results.meetingsNeeded / results.repliesNeeded * 100) },
+    { label: 'Opportunities', value: results.oppsNeeded, rate: (results.oppsNeeded / results.meetingsNeeded * 100) },
+    { label: 'Deals Closed', value: results.dealsNeeded, rate: (results.dealsNeeded / results.oppsNeeded * 100) },
+  ];
+
+  const maxValue = stages[0].value;
+  const accentColor = currentMode === 'signal' ? 'var(--accent)' : 'var(--brand-primary)';
+
+  document.getElementById('funnelViz').innerHTML = stages.map((stage, i) => {
+    const widthPct = Math.max(4, (stage.value / maxValue) * 100);
+    const opacity = 1 - (i * 0.12);
+    return `
+      <div class="funnel-stage">
+        <div class="funnel-stage-label">${stage.label}</div>
+        <div class="funnel-bar-container">
+          <div class="funnel-bar" style="width: ${widthPct}%; background: ${accentColor}; opacity: ${opacity};">
+            <span class="funnel-bar-value">${formatNumber(stage.value)}</span>
+          </div>
+        </div>
+        <div class="funnel-rate">${stage.rate !== null ? Math.round(stage.rate) + '%' : ''}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderWarnings(warnings) {
+  const section = document.getElementById('warningsSection');
+  if (warnings.length === 0) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+  document.getElementById('warningsList').innerHTML = warnings.map(w => `
+    <div class="warning-card ${w.severity}">
+      <div class="warning-title">${w.title}</div>
+      <div>${w.message}</div>
+    </div>
+  `).join('');
+}
+
+function updateDisplayValues(inputs) {
+  document.getElementById('targetDisplay').textContent = inputs.pipelineTarget.toLocaleString();
+  document.getElementById('dealSizeDisplay').textContent = inputs.dealSize.toLocaleString();
+  document.getElementById('winRateDisplay').textContent = Math.round(inputs.winRate * 100);
+  document.getElementById('meetingToOppDisplay').textContent = Math.round(inputs.meetingToOpp * 100);
+  document.getElementById('replyToMeetingDisplay').textContent = Math.round(inputs.replyToMeeting * 100);
+  document.getElementById('replyRateDisplay').textContent = (inputs.replyRate * 100).toFixed(1).replace(/\.0$/, '');
+  document.getElementById('senderCountDisplay').textContent = inputs.senderCount;
+  document.getElementById('domainCountDisplay').textContent = inputs.domainCount;
+  document.getElementById('sendDaysDisplay').textContent = inputs.sendDays;
+  document.getElementById('sequenceStepsDisplay').textContent = inputs.sequenceSteps;
+  document.getElementById('tamSizeDisplay').textContent = inputs.tamSize.toLocaleString();
+  document.getElementById('salesCycleDisplay').textContent = inputs.salesCycle;
+}
+
+// ============================================================
+// MAIN RECALCULATE
+// ============================================================
+let recalcTimeout = null;
+function recalculate() {
+  const inputs = getInputs();
+  const results = calculateFunnel(inputs);
+  const warnings = generateWarnings(results, inputs);
+
+  updateDisplayValues(inputs);
+  updateBenchmarkHints(inputs);
+  renderMetrics(results, inputs);
+  renderFunnel(results);
+  renderWarnings(warnings);
+
+  // Debounced analytics
+  clearTimeout(recalcTimeout);
+  recalcTimeout = setTimeout(() => {
+    trackEvent('calculation', {
+      inputs: {
+        pipelineTarget: inputs.pipelineTarget,
+        dealSize: inputs.dealSize,
+        winRate: Math.round(inputs.winRate * 100),
+        replyRate: (inputs.replyRate * 100).toFixed(1),
+        senderCount: inputs.senderCount,
+      },
+      results: {
+        prospectsNeeded: results.prospectsNeeded,
+        dailySends: results.dailySendsNeeded,
+        tamBurnRate: Math.round(results.tamBurnRate),
+        weeksToComplete: results.weeksToComplete,
+      },
+      warnings: warnings.map(w => ({ severity: w.severity, title: w.title })),
+    });
+  }, 2000);
+}
+
+// ============================================================
+// MODE SWITCHING
+// ============================================================
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.classList.remove('active', 'signal');
+    if (btn.dataset.mode === mode) {
+      btn.classList.add('active');
+      if (mode === 'signal') btn.classList.add('signal');
+    }
+  });
+  document.getElementById('inputPanel').classList.toggle('signal-mode', mode === 'signal');
+
+  // Update defaults if switching mode and no manual changes
+  if (mode === 'signal') {
+    const replySlider = document.getElementById('replyRate');
+    if (Number(replySlider.value) <= 5) {
+      replySlider.value = BENCHMARKS.signal.replyRate.mid;
+    }
+    const rtmlSlider = document.getElementById('replyToMeeting');
+    if (Number(rtmlSlider.value) <= 30) {
+      rtmlSlider.value = BENCHMARKS.signal.replyToMeeting.mid;
+    }
+  } else {
+    const replySlider = document.getElementById('replyRate');
+    if (Number(replySlider.value) >= 8) {
+      replySlider.value = BENCHMARKS.standard.replyRate.mid;
+    }
+    const rtmlSlider = document.getElementById('replyToMeeting');
+    if (Number(rtmlSlider.value) >= 40) {
+      rtmlSlider.value = BENCHMARKS.standard.replyToMeeting.mid;
+    }
+  }
+
+  trackEvent('mode_switch', { mode });
+  recalculate();
+}
+
+// ============================================================
+// PRESETS
+// ============================================================
+function applyPreset(presetName) {
+  const preset = PRESETS[presetName];
+  if (!preset) return;
+
+  currentPreset = presetName;
+  document.querySelectorAll('.preset-btn').forEach(btn => btn.classList.remove('active'));
+  event.target.classList.add('active');
+
+  Object.entries(preset).forEach(([key, value]) => {
+    const el = document.getElementById(key);
+    if (el) el.value = value;
+  });
+
+  trackEvent('preset_selected', { preset: presetName });
+  recalculate();
+}
+
+// ============================================================
+// ANALYTICS (Supabase)
+// ============================================================
+function trackEvent(eventType, data = {}) {
+  if (!SUPABASE_ANON_KEY) return; // Skip if not configured
+
+  const payload = {
+    tool: 'outbound-sequence-calculator',
+    event_type: eventType,
+    mode: currentMode,
+    preset: currentPreset,
+    session_id: sessionId,
+    referrer: document.referrer || null,
+    ...data,
+  };
+
+  fetch(`${SUPABASE_URL}/rest/v1/calculator_events`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+    },
+    body: JSON.stringify(payload),
+  }).catch(() => {}); // Silent fail - analytics should never break the tool
+}
+
+// ============================================================
+// INIT
+// ============================================================
+recalculate();
+</script>
+
+</body>
+</html>
