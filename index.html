@@ -10,6 +10,20 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tools.gtmlayer.com/outbound-calculator">
 <style>
+  /* When embedded in an iframe, remove scroll constraints so content expands fully */
+  html.is-iframe, html.is-iframe body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  html.is-iframe .input-panel,
+  html.is-iframe .results-panel {
+    max-height: none !important;
+    overflow-y: visible !important;
+  }
+  html.is-iframe .main {
+    min-height: auto !important;
+  }
+
   :root {
     --bg-primary: #162829;
     --bg-secondary: #1b3132;
@@ -1192,6 +1206,28 @@ function trackEvent(eventType, data = {}) {
     body: JSON.stringify(payload),
   }).catch(() => {}); // Silent fail - analytics should never break the tool
 }
+
+// ============================================================
+// IFRAME DETECTION & DYNAMIC HEIGHT
+// ============================================================
+(function() {
+  if (window.self !== window.top) {
+    document.documentElement.classList.add('is-iframe');
+    function sendHeight() {
+      var h = document.documentElement.scrollHeight;
+      window.parent.postMessage({ type: 'gtmlayer-calc-height', height: h }, '*');
+    }
+    // Send height on load, recalculate, and resize
+    sendHeight();
+    window.addEventListener('resize', sendHeight);
+    // Observe DOM changes for dynamic content like reality check boxes
+    var observer = new MutationObserver(function() { setTimeout(sendHeight, 50); });
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    // Also send on any recalculate
+    var origRecalc = recalculate;
+    recalculate = function() { origRecalc(); setTimeout(sendHeight, 100); };
+  }
+})();
 
 // ============================================================
 // INIT
