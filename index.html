@@ -1230,6 +1230,116 @@ function trackEvent(eventType, data = {}) {
 })();
 
 // ============================================================
+// CONVERSION-INTENT CAPTURE (GTM-807)
+// ============================================================
+// On CTA intent, snapshot the visitor's inputs/outputs/commentary to the
+// calculator-capture Edge Function so the booking can be tied back to what they
+// built, even if they never submit the form. The submission_ref is also handed to
+// the parent Webflow page so its Contact Us button can carry it as
+// ?cref=...&calc=... . CAPTURE_KEY is a low-value abuse-deterrent (the real guard
+// is the function's calculator allowlist), so it is safe in public page source.
+(function () {
+  var ENDPOINT = 'https://fstsazyuyqfxzupdxhaa.supabase.co/functions/v1/calculator-capture';
+  var CAPTURE_KEY = 'd2b9ae4668559913e65adadbcdb74af90dcf77ebe780f9f288505c28ca7e6ced';
+  var CALC = 'outbound-sequence';
+  var submissionRef = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : (Date.now() + '-' + Math.random().toString(36).slice(2));
+  var sent = false;
+  var parentUrl = null;
+
+  function gatherSnapshot() {
+    var inputs = getInputs();
+    var results = calculateFunnel(inputs);
+    var warnings = generateWarnings(results, inputs);
+    var inObj = {};
+    for (var k in inputs) {
+      if (Object.prototype.hasOwnProperty.call(inputs, k)) inObj[k] = inputs[k];
+    }
+    inObj.winRatePct = Math.round(inputs.winRate * 100);
+    inObj.mode = currentMode;
+    inObj.preset = currentPreset;
+    return {
+      inputs: inObj,
+      outputs: results,
+      commentary: {
+        warnings: warnings.map(function (w) {
+          return { severity: w.severity, title: w.title, message: w.message };
+        })
+      }
+    };
+  }
+
+  function sendCapture() {
+    if (sent) return;
+    sent = true;
+    try {
+      var snap = gatherSnapshot();
+      var payload = {
+        submission_ref: submissionRef,
+        calculator: CALC,
+        inputs: snap.inputs,
+        outputs: snap.outputs,
+        commentary: snap.commentary,
+        page_url: parentUrl || document.referrer || location.href
+      };
+      var url = ENDPOINT + '?key=' + encodeURIComponent(CAPTURE_KEY);
+      var body = JSON.stringify(payload);
+      var ok = false;
+      if (navigator.sendBeacon) {
+        // text/plain is CORS-safelisted (no preflight) and survives unload; the
+        // function's req.json() parses it regardless of content type.
+        ok = navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
+      }
+      if (!ok) {
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain' },
+          body: body,
+          keepalive: true,
+          mode: 'no-cors'
+        }).catch(function () {});
+      }
+    } catch (e) { /* never break the tool */ }
+  }
+
+  function announce() {
+    try {
+      window.parent.postMessage({ type: 'gtmlayer-calc-ref', ref: submissionRef, calc: CALC }, '*');
+    } catch (e) {}
+  }
+
+  var PARENT_ORIGINS = { 'https://gtmlayer.com': 1, 'https://www.gtmlayer.com': 1 };
+  window.addEventListener('message', function (ev) {
+    if (!PARENT_ORIGINS[ev.origin]) return;
+    var d = (ev && ev.data) || {};
+    if (d.type === 'gtmlayer-capture-now') sendCapture();
+    else if (d.type === 'gtmlayer-parent-url' && typeof d.url === 'string') parentUrl = d.url;
+    else if (d.type === 'gtmlayer-calc-ready') announce();
+  });
+
+  // Hook any in-iframe Contact Us links: capture on click, carry the ref.
+  Array.prototype.slice.call(document.querySelectorAll('a[href*="/contact-us"]'))
+    .forEach(function (a) {
+      a.addEventListener('click', function () {
+        sendCapture();
+        try {
+          var u = new URL(a.href);
+          u.searchParams.set('cref', submissionRef);
+          u.searchParams.set('calc', CALC);
+          a.href = u.toString();
+        } catch (e) {}
+      });
+    });
+
+  if (window.self !== window.top) {
+    announce();
+    setTimeout(announce, 400);
+    setTimeout(announce, 1200);
+  }
+})();
+
+// ============================================================
 // INIT
 // ============================================================
 recalculate();
